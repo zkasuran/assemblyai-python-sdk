@@ -329,8 +329,8 @@ class TTSSession:
         """
         with self._send_lock:
             flush_id = self._next_flush_id
-            self._next_flush_id += 1
             self._send({"type": "Flush"})
+            self._next_flush_id += 1
         return flush_id
 
     def cancel(self) -> None:
@@ -344,10 +344,10 @@ class TTSSession:
         """
         with self._send_lock:
             cancel_id = self._next_flush_id
+            self._send({"type": "Cancel"})
             self._next_flush_id += 1
             self._cancel_ids.append(cancel_id)
             self._cancelled_before = max(self._cancelled_before, cancel_id)
-            self._send({"type": "Cancel"})
 
     def keep_alive(self) -> None:
         """

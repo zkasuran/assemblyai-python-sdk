@@ -111,6 +111,10 @@ class AsyncTTSSession:
         self._stopped: Any = None
         self._queue: Any = None
         self._queue_ready: Any = None
+        # Held while a frame is written. flush() and cancel() hold it while
+        # they also take the frame's flush_id, so the ids follow wire order.
+        # Rebound in `connect()`; an uncontended Lock does not bind a loop.
+        self._send_lock: Any = asyncio.Lock()
         self._next_flush_id = 0
         self._cancel_ids: List[int] = []
         self._cancelled_before = -1
@@ -149,6 +153,7 @@ class AsyncTTSSession:
         self._stopped = asyncio.Event()
         self._queue = PullBuffer(PULL_QUEUE_FRAMES)
         self._queue_ready = asyncio.Event()
+        self._send_lock = asyncio.Lock()
         self._next_flush_id = 0
         self._cancel_ids = []
         self._cancelled_before = -1
@@ -260,19 +265,21 @@ class AsyncTTSSession:
     async def flush(self) -> int:
         """Concludes the current request and returns its `flush_id`."""
 
-        flush_id = self._next_flush_id
-        self._next_flush_id += 1
-        await self._send({"type": "Flush"})
+        async with self._send_lock:
+            flush_id = self._next_flush_id
+            await self._send({"type": "Flush"})
+            self._next_flush_id += 1
         return flush_id
 
     async def cancel(self) -> None:
         """Barge-in; see `TTSSession.cancel`."""
 
-        cancel_id = self._next_flush_id
-        self._next_flush_id += 1
-        self._cancel_ids.append(cancel_id)
-        self._cancelled_before = max(self._cancelled_before, cancel_id)
-        await self._send({"type": "Cancel"})
+        async with self._send_lock:
+            cancel_id = self._next_flush_id
+            await self._send({"type": "Cancel"})
+            self._next_flush_id += 1
+            self._cancel_ids.append(cancel_id)
+            self._cancelled_before = max(self._cancelled_before, cancel_id)
 
     async def keep_alive(self) -> None:
         await self._send({"type": "KeepAlive"})

@@ -168,6 +168,11 @@ def check_session_config(config: TTSConfig) -> None:
             "a wav container and bit_rate do not apply to a session, which streams "
             "raw pcm_s16le, pcm_mulaw or pcm_alaw; leave them unset in its TTSConfig"
         )
+    if config.encoding == "mp3":
+        raise ValueError(
+            "a session streams raw pcm_s16le, pcm_mulaw or pcm_alaw, not mp3; "
+            "use the HTTP API for mp3, or leave encoding unset in its TTSConfig"
+        )
 
 
 def build_uri(
