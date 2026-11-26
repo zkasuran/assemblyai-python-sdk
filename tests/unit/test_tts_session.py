@@ -343,13 +343,27 @@ def test_audio_before_connect_says_the_session_is_not_open(server):
 
 @pytest.mark.parametrize(
     "config",
-    [aai.TTSConfig(container="wav"), aai.TTSConfig(bit_rate=64000)],
-    ids=["wav", "bit_rate"],
+    [
+        aai.TTSConfig(container="wav"),
+        aai.TTSConfig(bit_rate=64000),
+        aai.TTSConfig(encoding="mp3"),
+    ],
+    ids=["wav", "bit_rate", "mp3"],
 )
 def test_http_only_options_are_refused_when_the_session_is_built(server, config):
-    with pytest.raises(ValueError, match="wav container and bit_rate"):
+    with pytest.raises(ValueError, match="wav container and bit_rate|not mp3"):
         aai.TTSSession(config=config)
     assert not server.connect.called
+
+
+def test_a_failed_send_leaves_the_flush_state_untouched(server):
+    session = aai.TTSSession()
+    for action in (session.flush, session.cancel):
+        with pytest.raises(RuntimeError, match="not open"):
+            action()
+    assert session._next_flush_id == 0
+    assert session._cancel_ids == []
+    assert session._cancelled_before == -1
 
 
 @pytest.mark.parametrize(

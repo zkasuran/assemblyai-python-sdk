@@ -613,12 +613,26 @@ async def test_a_path_prefix_in_the_host_setting_is_kept(server, monkeypatch):
 
 @pytest.mark.parametrize(
     "config",
-    [aai.TTSConfig(container="wav"), aai.TTSConfig(bit_rate=64000)],
-    ids=["wav", "bit_rate"],
+    [
+        aai.TTSConfig(container="wav"),
+        aai.TTSConfig(bit_rate=64000),
+        aai.TTSConfig(encoding="mp3"),
+    ],
+    ids=["wav", "bit_rate", "mp3"],
 )
 async def test_http_only_options_are_refused_when_the_session_is_built(config):
-    with pytest.raises(ValueError, match="wav container and bit_rate"):
+    with pytest.raises(ValueError, match="wav container and bit_rate|not mp3"):
         aai.AsyncTTSSession(config=config)
+
+
+async def test_a_failed_send_leaves_the_flush_state_untouched():
+    session = aai.AsyncTTSSession()
+    for action in (session.flush, session.cancel):
+        with pytest.raises(RuntimeError, match="not open"):
+            await action()
+    assert session._next_flush_id == 0
+    assert session._cancel_ids == []
+    assert session._cancelled_before == -1
 
 
 async def test_a_raw_container_is_what_a_session_streams(server):
